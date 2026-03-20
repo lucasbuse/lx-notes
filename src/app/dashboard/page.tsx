@@ -11,6 +11,7 @@ export default function DashboardPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'overview' | 'workspaces' | 'projects' | 'notes'>('overview');
   const router = useRouter();
 
   useEffect(() => {
@@ -63,22 +64,49 @@ export default function DashboardPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-xl">Carregando...</div>
+      <div className="min-h-screen flex items-center justify-center bg-black">
+        <div className="text-xl text-white">Carregando...</div>
       </div>
     );
   }
 
+  const tabs = [
+    { id: 'overview', label: 'Visão Geral', icon: '🏠' },
+    { id: 'workspaces', label: 'Workspaces', icon: '📁' },
+    { id: 'projects', label: 'Projetos', icon: '📋' },
+    { id: 'notes', label: 'Notas', icon: '📝' },
+  ];
+
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white shadow">
+    <div className="min-h-screen bg-black">
+      {/* Header */}
+      <header className="glass border-b border-gray-800 sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
-          <h1 className="text-2xl font-bold text-gray-900">LX Notes</h1>
+          <h1 className="logo-lx text-2xl text-white">LX Notes</h1>
+
+          {/* Navegação Desktop */}
+          <nav className="hidden md:flex items-center gap-6">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                onClick={() => setActiveTab(tab.id as any)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg transition ${
+                  activeTab === tab.id
+                    ? 'bg-blue-600 text-white'
+                    : 'text-gray-400 hover:text-white hover:bg-gray-800'
+                }`}
+              >
+                <span>{tab.icon}</span>
+                <span className="text-sm font-medium">{tab.label}</span>
+              </button>
+            ))}
+          </nav>
+
           <div className="flex items-center gap-4">
-            <span className="text-sm text-gray-600">{user?.email}</span>
+            <span className="text-sm text-gray-400 hidden sm:block">{user?.email}</span>
             <button
               onClick={handleSignOut}
-              className="px-4 py-2 text-sm bg-red-600 text-white rounded hover:bg-red-700"
+              className="px-4 py-2 text-sm bg-red-900/50 text-red-300 border border-red-800 rounded-lg hover:bg-red-900/70 transition"
             >
               Sair
             </button>
@@ -86,90 +114,188 @@ export default function DashboardPage() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-8">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-          {/* Workspaces */}
+      {/* Navegação Mobile */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 glass border-t border-gray-800 z-50">
+        <div className="flex justify-around py-2">
+          {tabs.map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id as any)}
+              className={`flex flex-col items-center gap-1 px-3 py-2 rounded transition ${
+                activeTab === tab.id
+                  ? 'text-blue-400'
+                  : 'text-gray-500'
+              }`}
+            >
+              <span className="text-lg">{tab.icon}</span>
+              <span className="text-xs">{tab.label}</span>
+            </button>
+          ))}
+        </div>
+      </nav>
+
+      <main className="max-w-7xl mx-auto px-4 py-8 pb-24 md:pb-8">
+        {/* Overview Tab */}
+        {activeTab === 'overview' && (
+          <div className="space-y-8">
+            <section>
+              <h2 className="text-2xl font-bold text-white mb-6">Visão Geral</h2>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="card-dark">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold text-white">Workspaces</h3>
+                    <span className="text-3xl">📁</span>
+                  </div>
+                  <p className="text-3xl font-bold text-blue-400">{workspaces.length}</p>
+                  <p className="text-sm text-gray-500 mt-2">Total de workspaces</p>
+                </div>
+
+                <div className="card-dark">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold text-white">Projetos</h3>
+                    <span className="text-3xl">📋</span>
+                  </div>
+                  <p className="text-3xl font-bold text-purple-400">{projects.length}</p>
+                  <p className="text-sm text-gray-500 mt-2">Total de projetos</p>
+                </div>
+
+                <div className="card-dark">
+                  <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-semibold text-white">Notas</h3>
+                    <span className="text-3xl">📝</span>
+                  </div>
+                  <p className="text-3xl font-bold text-green-400">{notes.length}</p>
+                  <p className="text-sm text-gray-500 mt-2">Total de notas</p>
+                </div>
+              </div>
+            </section>
+
+            <section>
+              <h3 className="text-xl font-bold text-white mb-4">Workspace Padrão</h3>
+              <div className="card-dark">
+                {workspaces.find(w => w.is_default) ? (
+                  <div>
+                    <h4 className="text-lg font-semibold text-white mb-2">
+                      {workspaces.find(w => w.is_default)?.name}
+                    </h4>
+                    <p className="text-gray-400 text-sm">
+                      Seu workspace principal criado automaticamente
+                    </p>
+                  </div>
+                ) : (
+                  <p className="text-gray-500">Nenhum workspace padrão definido</p>
+                )}
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* Workspaces Tab */}
+        {activeTab === 'workspaces' && (
           <section>
-            <h2 className="text-xl font-semibold mb-4">Workspaces</h2>
-            <div className="space-y-2">
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-white">Workspaces</h2>
+              <button className="btn-primary">+ Novo Workspace</button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {workspaces.map((ws) => (
-                <div
-                  key={ws.id}
-                  className="p-4 bg-white rounded shadow"
-                >
-                  <h3 className="font-medium">{ws.name}</h3>
-                  {ws.is_default && (
-                    <span className="text-xs bg-blue-100 text-blue-800 px-2 py-1 rounded">
-                      Padrão
-                    </span>
+                <div key={ws.id} className="card-dark">
+                  <div className="flex items-start justify-between mb-3">
+                    <h3 className="text-lg font-semibold text-white">{ws.name}</h3>
+                    {ws.is_default && (
+                      <span className="px-2 py-1 bg-blue-900/50 text-blue-300 text-xs rounded border border-blue-800">
+                        Padrão
+                      </span>
+                    )}
+                  </div>
+                  {ws.description && (
+                    <p className="text-gray-400 text-sm mb-4">{ws.description}</p>
                   )}
+                  <div className="text-xs text-gray-500">
+                    Criado em {new Date(ws.created_at).toLocaleDateString('pt-BR')}
+                  </div>
                 </div>
               ))}
             </div>
           </section>
+        )}
 
-          {/* Projects */}
+        {/* Projects Tab */}
+        {activeTab === 'projects' && (
           <section>
-            <h2 className="text-xl font-semibold mb-4">Projetos</h2>
-            <div className="space-y-2">
-              {projects.length === 0 ? (
-                <p className="text-gray-500">Nenhum projeto ainda.</p>
-              ) : (
-                projects.map((proj) => (
-                  <div
-                    key={proj.id}
-                    className="p-4 bg-white rounded shadow"
-                  >
-                    <h3 className="font-medium">{proj.name}</h3>
-                    {proj.description && (
-                      <p className="text-sm text-gray-600">{proj.description}</p>
-                    )}
-                  </div>
-                ))
-              )}
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-white">Projetos</h2>
+              <button className="btn-primary">+ Novo Projeto</button>
             </div>
-          </section>
 
-          {/* Recent Notes */}
+            {projects.length === 0 ? (
+              <div className="card-dark text-center py-12">
+                <p className="text-gray-500 mb-4">Nenhum projeto criado ainda.</p>
+                <button className="btn-primary">Criar primeiro projeto</button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {projects.map((project) => (
+                  <div key={project.id} className="card-dark">
+                    <h3 className="text-lg font-semibold text-white mb-2">{project.name}</h3>
+                    {project.description && (
+                      <p className="text-gray-400 text-sm mb-4">{project.description}</p>
+                    )}
+                    <div className="text-xs text-gray-500">
+                      Criado em {new Date(project.created_at).toLocaleDateString('pt-BR')}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* Notes Tab */}
+        {activeTab === 'notes' && (
           <section>
-            <h2 className="text-xl font-semibold mb-4">Notas Recentes</h2>
-            <div className="space-y-2">
-              {notes.length === 0 ? (
-                <p className="text-gray-500">Nenhuma nota ainda.</p>
-              ) : (
-                notes.slice(0, 5).map((note) => (
-                  <div
-                    key={note.id}
-                    className="p-4 bg-white rounded shadow"
-                  >
-                    <h3 className="font-medium">{note.title}</h3>
+            <div className="flex justify-between items-center mb-6">
+              <h2 className="text-2xl font-bold text-white">Notas</h2>
+              <button className="btn-primary">+ Nova Nota</button>
+            </div>
+
+            {notes.length === 0 ? (
+              <div className="card-dark text-center py-12">
+                <p className="text-gray-500 mb-4">Nenhuma nota criada ainda.</p>
+                <button className="btn-primary">Criar primeira nota</button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {notes.map((note) => (
+                  <div key={note.id} className="card-dark">
+                    <h3 className="text-lg font-semibold text-white mb-2">{note.title}</h3>
                     {note.content && (
-                      <p className="text-sm text-gray-600 line-clamp-2">
-                        {note.content.substring(0, 100)}...
+                      <p className="text-gray-400 text-sm mb-4 line-clamp-3">
+                        {note.content}
                       </p>
                     )}
+                    {note.tags && note.tags.length > 0 && (
+                      <div className="flex flex-wrap gap-2 mb-4">
+                        {note.tags.map((tag, idx) => (
+                          <span
+                            key={idx}
+                            className="px-2 py-1 bg-purple-900/30 text-purple-300 text-xs rounded border border-purple-800"
+                          >
+                            {tag}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    <div className="text-xs text-gray-500">
+                      Atualizada em {new Date(note.updated_at).toLocaleDateString('pt-BR')}
+                    </div>
                   </div>
-                ))
-              )}
-            </div>
+                ))}
+              </div>
+            )}
           </section>
-        </div>
-
-        {/* Links rápidos */}
-        <div className="mt-8 flex gap-4">
-          <a
-            href="/notes"
-            className="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700"
-          >
-            Ver Todas as Notas
-          </a>
-          <a
-            href="/projects"
-            className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700"
-          >
-            Gerenciar Projetos
-          </a>
-        </div>
+        )}
       </main>
     </div>
   );

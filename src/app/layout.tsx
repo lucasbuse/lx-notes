@@ -1,9 +1,10 @@
-import { type Metadata } from "next";
+import type { Metadata } from "next";
 import "./globals.css";
+import { AuthProvider } from "@/components/features/AuthProvider";
 
 export const metadata: Metadata = {
   title: "LX Notes",
-  description: "Sistema de notas e produtividade",
+  description: "Sistema minimalista de notas e produtividade",
 };
 
 export default function RootLayout({
@@ -12,8 +13,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="pt-BR">
-      <body>{children}</body>
+    <html lang="pt-BR" className="dark">
+      <body className="antialiased bg-black text-white">
+        <AuthProvider>
+          {children}
+        </AuthProvider>
+      </body>
     </html>
   );
 }
