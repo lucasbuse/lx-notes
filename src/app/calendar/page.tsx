@@ -39,14 +39,20 @@ export default function CalendarPage() {
 
   useEffect(() => {
     const checkAuth = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) {
-        router.push('/login');
-        return;
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) {
+          router.push('/login');
+          return;
+        }
+        setUser(session.user);
+        await loadEvents(session.user.id);
+      } catch (error: any) {
+        console.error('Calendar auth error:', error);
+        alert('Erro de autenticação: ' + error.message);
+      } finally {
+        setLoading(false);
       }
-      setUser(session.user);
-      await loadEvents(session.user.id);
-      setLoading(false);
     };
 
     checkAuth();
@@ -55,7 +61,11 @@ export default function CalendarPage() {
       async (_event, session) => {
         if (session) {
           setUser(session.user);
-          await loadEvents(session.user.id);
+          try {
+            await loadEvents(session.user.id);
+          } catch (error) {
+            console.error('Calendar data load error:', error);
+          }
         } else {
           router.push('/login');
         }

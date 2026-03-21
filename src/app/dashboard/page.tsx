@@ -35,15 +35,30 @@ export default function DashboardPage() {
 
   useEffect(() => {
     const checkAuth = async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) { router.push('/login'); return; }
-      setUser(session.user);
-      await loadData(session.user.id);
-      setLoading(false);
+      try {
+        const { data: { session } } = await supabase.auth.getSession();
+        if (!session) { router.push('/login'); return; }
+        setUser(session.user);
+        await loadData(session.user.id);
+      } catch (error: any) {
+        console.error('Dashboard auth error:', error);
+        alert('Erro de autenticação: ' + error.message);
+      } finally {
+        setLoading(false);
+      }
     };
     checkAuth();
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      if (session) { setUser(session.user); await loadData(session.user.id); } else { router.push('/login'); }
+      if (session) {
+        setUser(session.user);
+        try {
+          await loadData(session.user.id);
+        } catch (error) {
+          console.error('Dashboard data load error:', error);
+        }
+      } else {
+        router.push('/login');
+      }
     });
     return () => subscription.unsubscribe();
   }, [router, loadData]);
