@@ -1,0 +1,23 @@
+
+> lx-notes@0.1.0 build
+> next build
+
+  Ôû▓ Next.js 14.2.35
+  - Environments: .env.local
+
+   Creating an optimized production build ...
+ Ô£ô Compiled successfully
+   Linting and checking validity of types ...
+Failed to compile.
+
+./src/app/calendar/page.tsx:168:5
+Type error: Property 'icon' is missing in type '{ id: string; label: string; href: string; }' but required in type 'Tab'.
+
+  166 |
+  167 |   const tabs: Tab[] = [
+> 168 |     { id: 'dashboard', label: 'Dashboard', href: '/dashboard' },
+      |     ^
+  169 |     { id: 'calendar', label: 'Calend├írio', href: '/calendar' },
+  170 |     { id: 'workspaces', label: 'Workspaces', href: '/dashboard?tab=workspaces' },
+  171 |     { id: 'projects', label: 'Projetos', href: '/dashboard?tab=projects' },
+Next.js build worker exited with code: 1 and signal: null

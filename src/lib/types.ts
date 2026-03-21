@@ -39,3 +39,27 @@ export interface Note {
   created_at: string;
   updated_at: string;
 }
+
+export interface CalendarEvent {
+  id: string;
+  user_id: string;
+  workspace_id?: string;
+  note_id?: string;
+  project_id?: string;
+  title: string;
+  description?: string;
+  start_date: string; // ISO datetime
+  end_date?: string; // ISO datetime
+  all_day?: boolean;
+  reminder?: string;
+  recurring_rule?: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface Tab {
+  id: string;
+  label: string;
+  icon: string;
+  href?: string;
+}
