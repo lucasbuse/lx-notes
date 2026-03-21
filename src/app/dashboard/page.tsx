@@ -1,9 +1,12 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
 import { Workspace, Project, Note } from '@/lib/types';
+import { Card } from '@/components/ui/Card';
+import { Button } from '@/components/ui/Button';
+import { Spinner, LoadingScreen } from '@/components/ui/Spinner';
 
 export default function DashboardPage() {
   const [user, setUser] = useState<any>(null);
@@ -14,6 +17,36 @@ export default function DashboardPage() {
   const [activeTab, setActiveTab] = useState<'overview' | 'workspaces' | 'projects' | 'notes'>('overview');
   const router = useRouter();
 
+  const loadData = useCallback(async (userId: string) => {
+    // Carregar workspaces
+    const { data: workspacesData } = await supabase
+      .from('workspaces')
+      .select('*')
+      .eq('user_id', userId);
+
+    if (workspacesData) {
+      setWorkspaces(workspacesData);
+
+      // Carregar projetos do primeiro workspace
+      const defaultWs = workspacesData.find((w: Workspace) => w.is_default) || workspacesData[0];
+      if (defaultWs) {
+        const { data: projectsData } = await supabase
+          .from('projects')
+          .select('*')
+          .eq('workspace_id', defaultWs.id);
+        setProjects(projectsData || []);
+
+        // Carregar notas
+        const { data: notesData } = await supabase
+          .from('notes')
+          .select('*')
+          .eq('workspace_id', defaultWs.id)
+          .order('updated_at', { ascending: false });
+        setNotes(notesData || []);
+      }
+    }
+  }, []);
+
   useEffect(() => {
     const checkAuth = async () => {
       const { data: { session } } = await supabase.auth.getSession();
@@ -22,40 +55,25 @@ export default function DashboardPage() {
         return;
       }
       setUser(session.user);
-
-      // Carregar workspaces
-      const { data: workspacesData } = await supabase
-        .from('workspaces')
-        .select('*')
-        .eq('user_id', session.user.id);
-
-      if (workspacesData) {
-        setWorkspaces(workspacesData);
-
-        // Carregar projetos do primeiro workspace
-        const defaultWs = workspacesData.find((w: Workspace) => w.is_default) || workspacesData[0];
-        if (defaultWs) {
-          const { data: projectsData } = await supabase
-            .from('projects')
-            .select('*')
-            .eq('workspace_id', defaultWs.id);
-          setProjects(projectsData || []);
-
-          // Carregar notas
-          const { data: notesData } = await supabase
-            .from('notes')
-            .select('*')
-            .eq('workspace_id', defaultWs.id)
-            .order('updated_at', { ascending: false });
-          setNotes(notesData || []);
-        }
-      }
-
+      await loadData(session.user.id);
       setLoading(false);
     };
 
     checkAuth();
-  }, [router]);
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      async (_event, session) => {
+        if (session) {
+          setUser(session.user);
+          await loadData(session.user.id);
+        } else {
+          router.push('/login');
+        }
+      }
+    );
+
+    return () => subscription.unsubscribe();
+  }, [router, loadData]);
 
   const handleSignOut = async () => {
     await supabase.auth.signOut();
@@ -63,11 +81,7 @@ export default function DashboardPage() {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-black">
-        <div className="text-xl text-white">Carregando...</div>
-      </div>
-    );
+    return <LoadingScreen />;
   }
 
   const tabs = [
@@ -77,45 +91,43 @@ export default function DashboardPage() {
     { id: 'notes', label: 'Notas', icon: '📝' },
   ];
 
-  return (
-    <div className="min-h-screen bg-black">
-      {/* Header */}
-      <header className="glass border-b border-gray-800 sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 py-4 flex justify-between items-center">
-          <h1 className="logo-lx text-2xl text-white">LX Notes</h1>
+  const defaultWorkspace = workspaces.find(w => w.is_default) || workspaces[0];
 
-          {/* Navegação Desktop */}
-          <nav className="hidden md:flex items-center gap-6">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-2 px-4 py-2 rounded-lg transition ${
-                  activeTab === tab.id
-                    ? 'bg-blue-600 text-white'
-                    : 'text-gray-400 hover:text-white hover:bg-gray-800'
-                }`}
-              >
-                <span>{tab.icon}</span>
-                <span className="text-sm font-medium">{tab.label}</span>
-              </button>
-            ))}
-          </nav>
+  return (
+    <div className="min-h-screen bg-black flex flex-col">
+      {/* Header */}
+      <header className="glass-dark border-b border-gray-800 sticky top-0 z-50">
+        <div className="container-main flex justify-between items-center">
+          <div className="flex items-center gap-6">
+            <h1 className="logo-lx text-2xl text-white">LX Notes</h1>
+            <nav className="hidden md:flex items-center gap-2">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id as any)}
+                  className={`px-3 py-2 text-sm rounded-lg transition ${
+                    activeTab === tab.id
+                      ? 'bg-blue-600 text-white'
+                      : 'text-gray-400 hover:text-white hover:bg-gray-800'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </nav>
+          </div>
 
           <div className="flex items-center gap-4">
             <span className="text-sm text-gray-400 hidden sm:block">{user?.email}</span>
-            <button
-              onClick={handleSignOut}
-              className="px-4 py-2 text-sm bg-red-900/50 text-red-300 border border-red-800 rounded-lg hover:bg-red-900/70 transition"
-            >
+            <Button variant="secondary" size="sm" onClick={handleSignOut}>
               Sair
-            </button>
+            </Button>
           </div>
         </div>
       </header>
 
       {/* Navegação Mobile */}
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 glass border-t border-gray-800 z-50">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 glass-dark border-t border-gray-800 z-50">
         <div className="flex justify-around py-2">
           {tabs.map((tab) => (
             <button
@@ -134,58 +146,67 @@ export default function DashboardPage() {
         </div>
       </nav>
 
-      <main className="max-w-7xl mx-auto px-4 py-8 pb-24 md:pb-8">
+      {/* Conteúdo Principal */}
+      <main className="container-main flex-1 animate-fade-in">
         {/* Overview Tab */}
         {activeTab === 'overview' && (
           <div className="space-y-8">
             <section>
               <h2 className="text-2xl font-bold text-white mb-6">Visão Geral</h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div className="card-dark">
+                <Card hover>
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="text-lg font-semibold text-white">Workspaces</h3>
                     <span className="text-3xl">📁</span>
                   </div>
                   <p className="text-3xl font-bold text-blue-400">{workspaces.length}</p>
                   <p className="text-sm text-gray-500 mt-2">Total de workspaces</p>
-                </div>
+                </Card>
 
-                <div className="card-dark">
+                <Card hover>
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="text-lg font-semibold text-white">Projetos</h3>
                     <span className="text-3xl">📋</span>
                   </div>
                   <p className="text-3xl font-bold text-purple-400">{projects.length}</p>
                   <p className="text-sm text-gray-500 mt-2">Total de projetos</p>
-                </div>
+                </Card>
 
-                <div className="card-dark">
+                <Card hover>
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="text-lg font-semibold text-white">Notas</h3>
                     <span className="text-3xl">📝</span>
                   </div>
                   <p className="text-3xl font-bold text-green-400">{notes.length}</p>
                   <p className="text-sm text-gray-500 mt-2">Total de notas</p>
-                </div>
+                </Card>
               </div>
             </section>
 
             <section>
-              <h3 className="text-xl font-bold text-white mb-4">Workspace Padrão</h3>
-              <div className="card-dark">
-                {workspaces.find(w => w.is_default) ? (
+              <h3 className="text-xl font-bold text-white mb-4">Workspace Atual</h3>
+              <Card>
+                {defaultWorkspace ? (
                   <div>
                     <h4 className="text-lg font-semibold text-white mb-2">
-                      {workspaces.find(w => w.is_default)?.name}
+                      {defaultWorkspace.name}
                     </h4>
-                    <p className="text-gray-400 text-sm">
-                      Seu workspace principal criado automaticamente
-                    </p>
+                    {defaultWorkspace.description && (
+                      <p className="text-gray-400 text-sm">{defaultWorkspace.description}</p>
+                    )}
+                    <div className="mt-3 flex gap-2">
+                      <Button size="sm" variant="primary">
+                        Ver Projetos
+                      </Button>
+                      <Button size="sm" variant="secondary">
+                        Configurações
+                      </Button>
+                    </div>
                   </div>
                 ) : (
-                  <p className="text-gray-500">Nenhum workspace padrão definido</p>
+                  <p className="text-gray-500">Nenhum workspace disponível</p>
                 )}
-              </div>
+              </Card>
             </section>
           </div>
         )}
@@ -194,30 +215,58 @@ export default function DashboardPage() {
         {activeTab === 'workspaces' && (
           <section>
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold text-white">Workspaces</h2>
-              <button className="btn-primary">+ Novo Workspace</button>
+              <div>
+                <h2 className="text-2xl font-bold text-white">Workspaces</h2>
+                <p className="text-gray-400 text-sm mt-1">Organize seus projetos em espaços de trabalho</p>
+              </div>
+              <Button>
+                + Novo Workspace
+              </Button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {workspaces.map((ws) => (
-                <div key={ws.id} className="card-dark">
-                  <div className="flex items-start justify-between mb-3">
-                    <h3 className="text-lg font-semibold text-white">{ws.name}</h3>
-                    {ws.is_default && (
-                      <span className="px-2 py-1 bg-blue-900/50 text-blue-300 text-xs rounded border border-blue-800">
-                        Padrão
-                      </span>
+            {workspaces.length === 0 ? (
+              <Card className="text-center py-20">
+                <div className="text-6xl mb-6">📁</div>
+                <h3 className="text-xl font-semibold text-white mb-3">Nenhum workspace</h3>
+                <p className="text-gray-400 mb-6 max-w-md mx-auto">
+                  Crie seu primeiro workspace para organizar seus projetos e notas.
+                </p>
+                <Button>Criar workspace</Button>
+              </Card>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {workspaces.map((ws) => (
+                  <Card key={ws.id} hover className="group">
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-blue-900/50 flex items-center justify-center border border-blue-800">
+                          <span className="text-xl">📁</span>
+                        </div>
+                        <h3 className="text-lg font-semibold text-white group-hover:text-blue-400 transition">
+                          {ws.name}
+                        </h3>
+                      </div>
+                      {ws.is_default && (
+                        <span className="px-2 py-1 bg-blue-900/50 text-blue-300 text-xs rounded border border-blue-800">
+                          Padrão
+                        </span>
+                      )}
+                    </div>
+                    {ws.description && (
+                      <p className="text-gray-400 text-sm mb-4">{ws.description}</p>
                     )}
-                  </div>
-                  {ws.description && (
-                    <p className="text-gray-400 text-sm mb-4">{ws.description}</p>
-                  )}
-                  <div className="text-xs text-gray-500">
-                    Criado em {new Date(ws.created_at).toLocaleDateString('pt-BR')}
-                  </div>
-                </div>
-              ))}
-            </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs text-gray-500">
+                        Criado em {new Date(ws.created_at).toLocaleDateString('pt-BR')}
+                      </span>
+                      <Button size="sm" variant="secondary">
+                        Abrir
+                      </Button>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            )}
           </section>
         )}
 
@@ -225,27 +274,48 @@ export default function DashboardPage() {
         {activeTab === 'projects' && (
           <section>
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold text-white">Projetos</h2>
-              <button className="btn-primary">+ Novo Projeto</button>
+              <div>
+                <h2 className="text-2xl font-bold text-white">Projetos</h2>
+                <p className="text-gray-400 text-sm mt-1">Gerencie seus projetos e tarefas</p>
+              </div>
+              <Button>
+                + Novo Projeto
+              </Button>
             </div>
 
             {projects.length === 0 ? (
-              <div className="card-dark text-center py-12">
-                <p className="text-gray-500 mb-4">Nenhum projeto criado ainda.</p>
-                <button className="btn-primary">Criar primeiro projeto</button>
-              </div>
+              <Card className="text-center py-20">
+                <div className="text-6xl mb-6">📋</div>
+                <h3 className="text-xl font-semibold text-white mb-3">Nenhum projeto criado</h3>
+                <p className="text-gray-400 mb-6 max-w-md mx-auto">
+                  Crie seu primeiro projeto para organizar suas notas e aumentar sua produtividade.
+                </p>
+                <Button>Criar primeiro projeto</Button>
+              </Card>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {projects.map((project) => (
-                  <div key={project.id} className="card-dark">
-                    <h3 className="text-lg font-semibold text-white mb-2">{project.name}</h3>
-                    {project.description && (
-                      <p className="text-gray-400 text-sm mb-4">{project.description}</p>
-                    )}
-                    <div className="text-xs text-gray-500">
-                      Criado em {new Date(project.created_at).toLocaleDateString('pt-BR')}
+                  <Card key={project.id} hover>
+                    <div className="flex items-start justify-between mb-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-lg bg-purple-900/50 flex items-center justify-center border border-purple-800">
+                          <span className="text-xl">📁</span>
+                        </div>
+                        <h3 className="text-lg font-semibold text-white group-hover:text-purple-400 transition">
+                          {project.name}
+                        </h3>
+                      </div>
                     </div>
-                  </div>
+                    {project.description && (
+                      <p className="text-gray-400 text-sm mb-4 line-clamp-2">{project.description}</p>
+                    )}
+                    <div className="flex items-center justify-between text-xs text-gray-500">
+                      <span>Criado em {new Date(project.created_at).toLocaleDateString('pt-BR')}</span>
+                      <Button size="sm" variant="secondary">
+                        Abrir →
+                      </Button>
+                    </div>
+                  </Card>
                 ))}
               </div>
             )}
@@ -256,20 +326,36 @@ export default function DashboardPage() {
         {activeTab === 'notes' && (
           <section>
             <div className="flex justify-between items-center mb-6">
-              <h2 className="text-2xl font-bold text-white">Notas</h2>
-              <button className="btn-primary">+ Nova Nota</button>
+              <div>
+                <h2 className="text-2xl font-bold text-white">Notas</h2>
+                <p className="text-gray-400 text-sm mt-1">Capture e organize suas ideias</p>
+              </div>
+              <Button>
+                + Nova Nota
+              </Button>
             </div>
 
             {notes.length === 0 ? (
-              <div className="card-dark text-center py-12">
-                <p className="text-gray-500 mb-4">Nenhuma nota criada ainda.</p>
-                <button className="btn-primary">Criar primeira nota</button>
-              </div>
+              <Card className="text-center py-20">
+                <div className="text-6xl mb-6">📝</div>
+                <h3 className="text-xl font-semibold text-white mb-3">Nenhuma nota criada</h3>
+                <p className="text-gray-400 mb-6 max-w-md mx-auto">
+                  Crie sua primeira nota para começar a organizar suas ideias e projetos.
+                </p>
+                <Button>Criar primeira nota</Button>
+              </Card>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {notes.map((note) => (
-                  <div key={note.id} className="card-dark">
-                    <h3 className="text-lg font-semibold text-white mb-2">{note.title}</h3>
+                  <Card key={note.id} hover>
+                    <div className="flex items-start justify-between mb-3">
+                      <h3 className="text-lg font-semibold text-white group-hover:text-green-400 transition">
+                        {note.title}
+                      </h3>
+                      {note.is_pinned && (
+                        <span className="text-yellow-400 text-lg" title="Fixada">📌</span>
+                      )}
+                    </div>
                     {note.content && (
                       <p className="text-gray-400 text-sm mb-4 line-clamp-3">
                         {note.content}
@@ -287,10 +373,13 @@ export default function DashboardPage() {
                         ))}
                       </div>
                     )}
-                    <div className="text-xs text-gray-500">
-                      Atualizada em {new Date(note.updated_at).toLocaleDateString('pt-BR')}
+                    <div className="flex items-center justify-between text-xs text-gray-500">
+                      <span>Atualizada em {new Date(note.updated_at).toLocaleDateString('pt-BR')}</span>
+                      <Button size="sm" variant="secondary">
+                        Abrir →
+                      </Button>
                     </div>
-                  </div>
+                  </Card>
                 ))}
               </div>
             )}

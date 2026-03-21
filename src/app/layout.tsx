@@ -14,7 +14,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pt-BR" className="dark">
-      <body className="antialiased bg-black text-white">
+      <body className="antialiased min-h-screen bg-black text-white overflow-x-hidden">
         <AuthProvider>
           {children}
         </AuthProvider>

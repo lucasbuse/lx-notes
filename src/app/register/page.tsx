@@ -3,6 +3,9 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase/client';
+import { Input } from '@/components/ui/Input';
+import { Button } from '@/components/ui/Button';
+import { Spinner } from '@/components/ui/Spinner';
 
 export default function RegisterPage() {
   const [email, setEmail] = useState('');
@@ -36,11 +39,10 @@ export default function RegisterPage() {
 
     if (error) {
       setError(error.message);
+      setLoading(false);
     } else {
       router.push('/dashboard');
     }
-
-    setLoading(false);
   };
 
   const handleGoogleLogin = async () => {
@@ -62,72 +64,53 @@ export default function RegisterPage() {
 
   return (
     <div className="min-h-screen flex items-center justify-center bg-black p-4">
-      <div className="max-w-md w-full space-y-8 p-8 glass rounded-2xl">
-        <div className="text-center">
-          <h1 className="logo-lx text-4xl text-gradient mb-2">LX Notes</h1>
+      <div className="max-w-md w-full space-y-8 p-8 glass-dark rounded-2xl">
+        <div className="text-center animate-fade-in">
+          <h1 className="logo-lx text-4xl text-white mb-2">LX Notes</h1>
           <p className="text-gray-400 text-sm">Crie sua conta e organize suas ideias</p>
         </div>
 
         {error && (
-          <div className="bg-red-900/30 border border-red-500/50 text-red-300 p-3 rounded-lg text-sm">
+          <div className="bg-red-900/30 border border-red-500/50 text-red-300 p-3 rounded-lg text-sm animate-fade-in">
             {error}
           </div>
         )}
 
-        <form onSubmit={handleRegister} className="space-y-6">
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">
-              Email
-            </label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-              className="input-dark"
-              placeholder="seu@email.com"
-            />
-          </div>
+        <form onSubmit={handleRegister} className="space-y-5 animate-fade-in">
+          <Input
+            label="Email"
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+            placeholder="seu@email.com"
+          />
 
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">
-              Senha
-            </label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              minLength={6}
-              className="input-dark"
-              placeholder="••••••••"
-            />
-          </div>
+          <Input
+            label="Senha"
+            type="password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            required
+            minLength={6}
+            placeholder="••••••••"
+          />
 
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">
-              Confirmar Senha
-            </label>
-            <input
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-              className="input-dark"
-              placeholder="••••••••"
-            />
-          </div>
+          <Input
+            label="Confirmar Senha"
+            type="password"
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            required
+            placeholder="••••••••"
+          />
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full btn-primary"
-          >
+          <Button type="submit" className="w-full" isLoading={loading}>
             {loading ? 'Criando conta...' : 'Criar conta'}
-          </button>
+          </Button>
         </form>
 
-        <div className="relative">
+        <div className="relative animate-fade-in">
           <div className="absolute inset-0 flex items-center">
             <div className="w-full border-t border-gray-700"></div>
           </div>
@@ -136,16 +119,18 @@ export default function RegisterPage() {
           </div>
         </div>
 
-        <button
+        <Button
+          type="button"
+          variant="secondary"
           onClick={handleGoogleLogin}
           disabled={isGoogleLoading}
-          className="w-full flex items-center justify-center gap-3 py-3 px-4 glass rounded-lg hover:bg-white/10 transition font-medium"
+          className="w-full animate-fade-in"
         >
           {isGoogleLoading ? (
-            <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+            <Spinner size="sm" />
           ) : (
             <>
-              <svg className="w-5 h-5" viewBox="0 0 24 24">
+              <svg className="w-5 h-5 mr-2" viewBox="0 0 24 24">
                 <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
                 <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/>
@@ -154,9 +139,9 @@ export default function RegisterPage() {
               <span>Google</span>
             </>
           )}
-        </button>
+        </Button>
 
-        <p className="text-center text-sm text-gray-500">
+        <p className="text-center text-sm text-gray-500 animate-fade-in">
           Já tem conta?{' '}
           <a href="/login" className="text-blue-400 hover:text-blue-300 transition font-medium">
             Entrar
